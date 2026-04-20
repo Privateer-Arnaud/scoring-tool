@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Scoring tool — Qualité intrinsèque d'un livrable</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #172B4D; font-size: 14px; margin: 0; padding: 20px; background: #fff; }
+  #dod-scoring-tool { max-width: 900px; margin: 0 auto; }
+  .dst-card { background: #fff; border: 1px solid #DFE1E6; border-radius: 8px; padding: 16px 20px; margin-bottom: 12px; }
+  .dst-card-muted { background: #F4F5F7; border-radius: 8px; padding: 16px 20px; margin-bottom: 12px; }
+  select { width: 100%; font-size: 14px; padding: 8px 12px; border-radius: 6px; border: 1px solid #DFE1E6; background: #fff; cursor: pointer; margin-bottom: 10px; font-family: inherit; }
+  .dst-mode-btns { display: flex; gap: 8px; }
+  .dst-mode-btn { flex: 1; padding: 8px 0; border-radius: 6px; font-size: 12px; font-weight: 500; cursor: pointer; background: transparent; border: 1px solid #DFE1E6; color: #5E6C84; transition: all 0.15s; font-family: inherit; }
+  .dst-mode-btn.active { border-color: #0052CC; background: #DEEBFF; color: #0052CC; }
+  .dst-note-protocol { background: #F4F5F7; border-radius: 6px; padding: 10px 14px; margin-bottom: 12px; font-size: 12px; color: #5E6C84; line-height: 1.6; }
+  .dst-global { background: #F4F5F7; border-radius: 8px; padding: 16px 20px; margin-bottom: 12px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .dst-global-score { font-size: 26px; font-weight: 500; }
+  .dst-mention { font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 20px; }
+  .dst-bar { background: #DFE1E6; border-radius: 4px; height: 6px; width: 180px; }
+  .dst-bar-fill { height: 6px; border-radius: 4px; transition: width 0.3s, background 0.3s; }
+  .dst-reset { font-size: 12px; padding: 4px 12px; border-radius: 6px; border: 1px solid #DFE1E6; background: transparent; cursor: pointer; color: #5E6C84; font-family: inherit; }
+  .dst-alert { background: #FFEBE6; border: 1px solid #FFBDAD; border-radius: 6px; padding: 12px 16px; margin-bottom: 12px; }
+  .dst-alert-title { font-size: 13px; font-weight: 500; color: #BF2600; margin-bottom: 6px; }
+  .dst-alert-item { font-size: 12px; color: #DE350B; margin-top: 2px; }
+  .dst-legend { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+  .dst-leg-item { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #5E6C84; }
+  .dst-leg-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+  .dst-badge { font-size: 10px; font-weight: 500; padding: 1px 5px; border-radius: 4px; border: 1px solid; flex-shrink: 0; margin: 0 3px; }
+  .dst-badge-B { background: #FFEBE6; color: #BF2600; border-color: #FFBDAD; }
+  .dst-badge-E { background: #DEEBFF; color: #0052CC; border-color: #85B7EB; }
+  .dst-badge-plus { background: #E3FCEF; color: #006644; border-color: #5DCAA5; }
+  .dst-dim-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .dst-dim-title { font-size: 14px; font-weight: 500; }
+  .dst-dim-weight { font-size: 11px; color: #97A0AF; margin-right: 8px; }
+  .dst-dim-note { background: #E3FCEF; border: 1px solid #5DCAA5; color: #006644; border-radius: 6px; padding: 6px 10px; margin-bottom: 10px; font-size: 12px; }
+  .dst-crit-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid #F4F5F7; }
+  .dst-crit-row.blocked { background: rgba(255,235,230,0.4); margin: 0 -20px; padding: 8px 20px; }
+  .dst-crit-label-wrap { display: flex; align-items: center; gap: 7px; }
+  .dst-crit-label { font-size: 13px; color: #5E6C84; line-height: 1.4; }
+  .dst-score-btns { display: flex; gap: 4px; }
+  .dst-score-btn { width: 28px; height: 28px; border-radius: 6px; border: 1px solid #DFE1E6; background: transparent; cursor: pointer; font-size: 11px; font-weight: 500; color: #97A0AF; transition: all 0.12s; flex-shrink: 0; font-family: inherit; }
+  .dst-footer-rule { font-size: 11px; color: #97A0AF; margin-top: 8px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div id="dod-scoring-tool">
+  <div class="dst-card-muted">
+    <div style="font-size:12px;color:#5E6C84;margin-bottom:6px;">Offre évaluée</div>
+    <select id="dst-offer"></select>
+    <div class="dst-mode-btns">
+      <button class="dst-mode-btn active" data-mode="full">Revue complète</button>
+      <button class="dst-mode-btn" data-mode="quick">Check rapide</button>
+    </div>
+    <div id="dst-hint" style="font-size:12px;color:#97A0AF;margin-top:8px;"></div>
+  </div>
+  <div class="dst-note-protocol">
+    <strong style="color:#172B4D;">Protocole de revue — </strong>
+    D3 et D5 : membre non-stratégie du cabinet. D1, D2, D4 : auto-revue avec délai d'une nuit minimum. Missions longues (Sprint Full, OMB, Stewardship) : relecture externe D1 et D2 par un confrère, sous 48h.
+  </div>
+  <div class="dst-global">
+    <div style="flex:1;min-width:160px;">
+      <div style="font-size:12px;color:#5E6C84;margin-bottom:4px;">Score qualité global</div>
+      <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
+        <span class="dst-global-score" id="dst-global-num">—</span>
+        <span class="dst-mention" id="dst-global-mention" style="background:#F4F5F7;color:#97A0AF;">Non évalué</span>
+      </div>
+    </div>
+    <div class="dst-bar"><div class="dst-bar-fill" id="dst-global-bar" style="width:0%;background:#DFE1E6;"></div></div>
+    <button class="dst-reset" id="dst-reset" style="display:none;">Réinitialiser</button>
+  </div>
+  <div id="dst-alert" style="display:none;"></div>
+  <div class="dst-legend">
+    <div class="dst-leg-item"><div class="dst-leg-dot" style="background:#DE350B;"></div>0 — Insuffisant</div>
+    <div class="dst-leg-item"><div class="dst-leg-dot" style="background:#FF8B00;"></div>1 — Partiel</div>
+    <div class="dst-leg-item"><div class="dst-leg-dot" style="background:#0052CC;"></div>2 — Satisfaisant</div>
+    <div class="dst-leg-item"><div class="dst-leg-dot" style="background:#36B37E;"></div>3 — Exemplaire</div>
+    <div class="dst-leg-item"><span class="dst-badge dst-badge-B">B</span>Bloquant<span class="dst-badge dst-badge-E">E</span>Excellence<span class="dst-badge dst-badge-plus">+</span>Spécifique offre</div>
+  </div>
+  <div id="dst-dims"></div>
+  <div class="dst-footer-rule">Règle de blocage : tout critère <strong>B</strong> noté 0 ou 1 bloque le livrable, indépendamment du score global. Les critères <strong>E</strong> influencent le score mais ne bloquent pas. Les critères <strong>+</strong> sont propres à l'offre sélectionnée.</div>
+</div>
+<script>
+(function(){
+  var BASE_DIMS=[
+    {id:"D1",label:"Rigueur analytique",weight:0.25,criteria:[
+      {label:"Hypothèses explicites posées et vérifiables",bloquant:true,quick:true},
+      {label:"Traçabilité du raisonnement, sans saut argumentatif",bloquant:true,quick:true},
+      {label:"Distinction faits / inférences / opinions",bloquant:true,quick:false},
+      {label:"Contre-hypothèses examinées",bloquant:false,quick:false},
+      {label:"Limites de l'analyse reconnues",bloquant:false,quick:false}
+    ]},
+    {id:"D2",label:"Clarté des insights",weight:0.25,criteria:[
+      {label:"So what explicite en conclusion de chaque section",bloquant:true,quick:true},
+      {label:"Structure pyramidale respectée (Minto)",bloquant:true,quick:true},
+      {label:"Recommandations actionnables (qui, quoi, délai)",bloquant:true,quick:true},
+      {label:"Question de décision explicite par partie",bloquant:false,quick:false},
+      {label:"Options comparées sur critères communs",bloquant:false,quick:false},
+      {label:"Résultat mesurable associé à chaque recommandation",bloquant:true,quick:true}
+    ]},
+    {id:"D3",label:"Cohérence interne",weight:0.20,criteria:[
+      {label:"Cohérence arithmétique vérifiée",bloquant:true,quick:true},
+      {label:"Données uniformes entre toutes les sections",bloquant:true,quick:false},
+      {label:"Recommandations ancrées dans les analyses",bloquant:true,quick:false},
+      {label:"Terminologie uniforme tout au long du document",bloquant:true,quick:false},
+      {label:"Absence de contradictions inter-sections",bloquant:true,quick:true}
+    ]},
+    {id:"D4",label:"Qualité des sources",weight:0.15,criteria:[
+      {label:"Attribution de chaque donnée chiffrée (nom, date)",bloquant:true,quick:true},
+      {label:"Fraîcheur des données mentionnée",bloquant:true,quick:false},
+      {label:"Représentativité des données qualitatives précisée",bloquant:true,quick:false},
+      {label:"Distinction sources primaires / secondaires",bloquant:false,quick:false},
+      {label:"Fiabilité des sources appréciable par le lecteur",bloquant:false,quick:false}
+    ]},
+    {id:"D5",label:"Adéquation au destinataire",weight:0.15,criteria:[
+      {label:"Visuels autonomes (titre, axes, unités, source)",bloquant:true,quick:true},
+      {label:"Proportionnalité au niveau d'enjeu de la mission",bloquant:true,quick:false},
+      {label:"Calibrage de la densité selon l'audience visée",bloquant:false,quick:false},
+      {label:"Format adapté à l'usage réel (lecture vs présentation)",bloquant:false,quick:false},
+      {label:"Vocabulaire sectoriel adapté au client",bloquant:false,quick:false}
+    ]}
+  ];
+  var OFFERS=[
+    {id:"none",label:"— Sélectionner une offre —",adaptations:{}},
+    {id:"flash",label:"1 — Executive Flash (1 jour)",adaptations:{
+      D1:{note:"Contre-hypothèses suspendues (contrainte 1 jour). Les limites de l'analyse sont nommées en 1 ligne.",hidden:[3]},
+      D2:{note:"Résultat mesurable passe en Excellence (contrainte 1 jour). Actionnabilité reste bloquante.",overrideBloquant:{5:false}},
+      D4:{note:"Traçabilité allégée : attribution et fraîcheur passent en Excellence. Représentativité non applicable.",hidden:[2],overrideBloquant:{0:false,1:false}}
+    }},
+    {id:"sprint_light",label:"2 — Decision Sprint Light (2 semaines)",adaptations:{
+      D2:{note:"Le livrable doit répondre explicitement à la question de décision posée en kick-off."}
+    }},
+    {id:"sprint_full",label:"3 — Decision Sprint Full (4 semaines)",adaptations:{
+      D1:{note:"Contre-hypothèses fortement recommandées sur le livrable Scénarios — c'est son objet même."},
+      D3:{note:"Critère additionnel bloquant : cohérence entre les trois livrables (Scénarios, Operating Model, Roadmap).",
+          added:[{label:"Cohérence inter-livrables (chiffres, hypothèses, terminologie)",bloquant:true,quick:false}]}
+    }},
+    {id:"omb",label:"4 — Operating Model Build (6–10 semaines)",adaptations:{
+      D2:{note:"Critère additionnel bloquant : chaque outil livré doit être utilisable par l'équipe client sans assistance cabinet.",
+          added:[{label:"Opérabilité — outil utilisable sans assistance cabinet",bloquant:true,quick:false}]}
+    }},
+    {id:"stewardship",label:"5 — Stewardship (durée ouverte)",adaptations:{
+      D2:{note:"Critère additionnel bloquant : chaque livrable s'inscrit explicitement dans la trajectoire stratégique définie.",
+          added:[{label:"Continuité stratégique — inscrit dans la trajectoire définie",bloquant:true,quick:false}]}
+    }}
+  ];
+  var SC={0:{bg:"#FFEBE6",bd:"#DE350B",tx:"#BF2600"},1:{bg:"#FFF0B3",bd:"#FF8B00",tx:"#974F0C"},2:{bg:"#DEEBFF",bd:"#0052CC",tx:"#0747A6"},3:{bg:"#E3FCEF",bd:"#36B37E",tx:"#006644"}};
+  var state={offerId:"none",quick:false,scores:{}};
+  function buildDims(offerId,quickMode){
+    var offer=null;
+    for(var i=0;i<OFFERS.length;i++){if(OFFERS[i].id===offerId){offer=OFFERS[i];break;}}
+    if(!offer)offer=OFFERS[0];
+    var out=[];
+    for(var d=0;d<BASE_DIMS.length;d++){
+      var dim=BASE_DIMS[d];
+      var a=offer.adaptations[dim.id]||{};
+      var hidden=a.hidden||[];var ovr=a.overrideBloquant||{};
+      var baseCrit=[];
+      for(var c=0;c<dim.criteria.length;c++){
+        if(hidden.indexOf(c)>=0)continue;
+        var cc=dim.criteria[c];
+        var bloquant=(c in ovr)?ovr[c]:cc.bloquant;
+        if(quickMode && !cc.quick)continue;
+        baseCrit.push({label:cc.label,bloquant:bloquant,sk:dim.id+"::"+cc.label,isAdded:false});
+      }
+      if(!quickMode && a.added){
+        for(var k=0;k<a.added.length;k++){
+          var ac=a.added[k];
+          baseCrit.push({label:ac.label,bloquant:ac.bloquant,sk:dim.id+"::"+ac.label,isAdded:true});
+        }
+      }
+      if(baseCrit.length>0)out.push({id:dim.id,label:dim.label,weight:dim.weight,criteria:baseCrit,note:a.note||null});
+    }
+    return out;
+  }
+  function getMention(pct){
+    if(pct>=80)return{label:"Exemplaire",bg:"#E3FCEF",color:"#006644",bar:"#36B37E"};
+    if(pct>=60)return{label:"Satisfaisant",bg:"#DEEBFF",color:"#0747A6",bar:"#0052CC"};
+    if(pct>=40)return{label:"Partiel",bg:"#FFF0B3",color:"#974F0C",bar:"#FF8B00"};
+    return{label:"Insuffisant",bg:"#FFEBE6",color:"#BF2600",bar:"#DE350B"};
+  }
+  function render(){
+    var offerSel=document.getElementById("dst-offer");
+    if(!offerSel.children.length){
+      for(var i=0;i<OFFERS.length;i++){
+        var o=document.createElement("option");o.value=OFFERS[i].id;o.textContent=OFFERS[i].label;offerSel.appendChild(o);
+      }
+      offerSel.value=state.offerId;
+      offerSel.addEventListener("change",function(){state.offerId=this.value;state.scores={};render();});
+      var modeBtns=document.querySelectorAll(".dst-mode-btn");
+      for(var m=0;m<modeBtns.length;m++){
+        modeBtns[m].addEventListener("click",function(){
+          var mode=this.getAttribute("data-mode");
+          state.quick=(mode==="quick");
+          state.scores={};
+          render();
+        });
+      }
+      document.getElementById("dst-reset").addEventListener("click",function(){state.scores={};render();});
+    }
+    var modeBtns2=document.querySelectorAll(".dst-mode-btn");
+    for(var mm=0;mm<modeBtns2.length;mm++){
+      var m2=modeBtns2[mm];
+      var isQ=m2.getAttribute("data-mode")==="quick";
+      if((state.quick&&isQ)||(!state.quick&&!isQ))m2.className="dst-mode-btn active";else m2.className="dst-mode-btn";
+    }
+    var dims=buildDims(state.offerId,state.quick);
+    var hintEl=document.getElementById("dst-hint");
+    var quickCount=0;for(var h=0;h<dims.length;h++)quickCount+=dims[h].criteria.length;
+    if(state.offerId==="none"){
+      hintEl.textContent="Sélectionner une offre pour adapter les critères et les niveaux d'exigence.";
+    } else if(state.quick){
+      hintEl.textContent="Check rapide — "+quickCount+" critères essentiels. Pour les missions longues, utiliser la revue complète.";
+    } else {
+      hintEl.textContent="Revue complète — "+quickCount+" critères.";
+    }
+    var dimStats=[];var allViol=[];
+    for(var di=0;di<dims.length;di++){
+      var d=dims[di];var vals=[];var violations=[];
+      for(var ci=0;ci<d.criteria.length;ci++){
+        var v=state.scores[d.criteria[ci].sk];
+        if(v!==undefined&&v!==null){
+          vals.push(v);
+          if(d.criteria[ci].bloquant&&v<=1){violations.push(d.criteria[ci]);allViol.push({dim:d.label,label:d.criteria[ci].label,score:v});}
+        }
+      }
+      var avg=vals.length?vals.reduce(function(a,b){return a+b;},0)/vals.length:null;
+      dimStats.push({avg:avg,violations:violations,scored:vals.length,total:d.criteria.length});
+    }
+    var isBlocked=allViol.length>0;
+    var gNum=0,gDen=0;
+    for(var di2=0;di2<dims.length;di2++){
+      if(dimStats[di2].scored===dimStats[di2].total&&dimStats[di2].avg!==null){
+        gNum+=dimStats[di2].avg*dims[di2].weight;gDen+=dims[di2].weight;
+      }
+    }
+    var globalAvg=gDen>0?gNum/gDen:null;
+    var globalPct=globalAvg!==null?Math.round((globalAvg/3)*100):0;
+    var mention=globalAvg!==null?getMention(globalPct):null;
+    var anyScored=false;for(var k in state.scores){if(state.scores[k]!==null&&state.scores[k]!==undefined){anyScored=true;break;}}
+    var numEl=document.getElementById("dst-global-num");
+    var mentionEl=document.getElementById("dst-global-mention");
+    var barEl=document.getElementById("dst-global-bar");
+    var resetEl=document.getElementById("dst-reset");
+    numEl.textContent=globalAvg!==null?(Math.round(globalAvg*10)/10).toFixed(1)+" / 3":"—";
+    if(isBlocked){mentionEl.textContent="Bloqué";mentionEl.style.background="#FFEBE6";mentionEl.style.color="#BF2600";barEl.style.background="#DE350B";}
+    else if(mention){mentionEl.textContent=mention.label;mentionEl.style.background=mention.bg;mentionEl.style.color=mention.color;barEl.style.background=mention.bar;}
+    else{mentionEl.textContent="Non évalué";mentionEl.style.background="#F4F5F7";mentionEl.style.color="#97A0AF";barEl.style.background="#DFE1E6";}
+    barEl.style.width=globalPct+"%";
+    resetEl.style.display=anyScored?"inline-block":"none";
+    var alertEl=document.getElementById("dst-alert");
+    if(isBlocked){
+      var html='<div class="dst-alert"><div class="dst-alert-title">Livrable bloqué — '+allViol.length+' critère'+(allViol.length>1?"s":"")+" bloquant"+(allViol.length>1?"s":"")+" non satisfait"+(allViol.length>1?"s":"")+"</div>";
+      for(var av=0;av<allViol.length;av++){html+='<div class="dst-alert-item">· '+allViol[av].dim+" — "+allViol[av].label+" (noté "+allViol[av].score+"/3)</div>";}
+      html+="</div>";alertEl.innerHTML=html;alertEl.style.display="block";
+    } else { alertEl.style.display="none"; alertEl.innerHTML=""; }
+    var dimsEl=document.getElementById("dst-dims");
+    var dh="";
+    for(var ddi=0;ddi<dims.length;ddi++){
+      var dd=dims[ddi];var st=dimStats[ddi];
+      var dimPct=st.avg!==null?Math.round((st.avg/3)*100):null;
+      var dmen=dimPct!==null?getMention(dimPct):null;
+      var dimBlocked=st.violations.length>0;
+      dh+='<div class="dst-card" style="'+(dimBlocked?"border-color:#FFBDAD;":"")+'">';
+      dh+='<div class="dst-dim-header"><span class="dst-dim-title">'+dd.id+" — "+dd.label+'</span><div style="display:flex;align-items:center;"><span class="dst-dim-weight">Poids '+Math.round(dd.weight*100)+"%</span>";
+      if(st.scored>0){
+        if(dimBlocked){dh+='<span class="dst-mention" style="background:#FFEBE6;color:#BF2600;">Bloqué</span>';}
+        else if(dmen){dh+='<span class="dst-mention" style="background:'+dmen.bg+';color:'+dmen.color+';">'+(st.avg!==null?(Math.round(st.avg*10)/10).toFixed(1):"—")+" / 3</span>";}
+      }
+      dh+="</div></div>";
+      if(dd.note)dh+='<div class="dst-dim-note">'+dd.note+"</div>";
+      for(var cci=0;cci<dd.criteria.length;cci++){
+        var crit=dd.criteria[cci];var sv=state.scores[crit.sk];
+        var isViol=crit.bloquant&&sv!==undefined&&sv!==null&&sv<=1;
+        var badgeClass=crit.isAdded?"dst-badge-plus":(crit.bloquant?"dst-badge-B":"dst-badge-E");
+        var badgeText=crit.isAdded?"+":(crit.bloquant?"B":"E");
+        dh+='<div class="dst-crit-row'+(isViol?" blocked":"")+'">';
+        dh+='<div class="dst-crit-label-wrap"><span class="dst-badge '+badgeClass+'">'+badgeText+'</span><span class="dst-crit-label">'+crit.label+"</span></div>";
+        dh+='<div class="dst-score-btns">';
+        for(var vv=0;vv<4;vv++){
+          var active=(sv===vv);
+          var col=SC[vv];
+          var stl=active?"border-color:"+col.bd+";background:"+col.bg+";color:"+col.tx+";":"";
+          dh+='<button class="dst-score-btn" data-sk="'+crit.sk.replace(/"/g,'&quot;')+'" data-val="'+vv+'" style="'+stl+'">'+vv+"</button>";
+        }
+        dh+="</div></div>";
+      }
+      dh+="</div>";
+    }
+    dimsEl.innerHTML=dh;
+    var btns=dimsEl.querySelectorAll(".dst-score-btn");
+    for(var b=0;b<btns.length;b++){
+      btns[b].addEventListener("click",function(){
+        var sk=this.getAttribute("data-sk");
+        var val=parseInt(this.getAttribute("data-val"),10);
+        if(state.scores[sk]===val){state.scores[sk]=null;}else{state.scores[sk]=val;}
+        render();
+      });
+    }
+  }
+  if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",render);}else{render();}
+})();
+</script>
+</body>
+</html>

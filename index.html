@@ -1,4 +1,7 @@
 <!DOCTYPE html>
+<!-- Scoring tool v1.4 — 21 avril 2026
+     Propagation des adaptations par offre depuis la v1.2 du DoD par offre (Confluence).
+     10 corrections appliquées (Sprint Light D4/D5, Sprint Full D1/D2/D5, OMB D1/D2/D3/D5, Stewardship D5). -->
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
@@ -129,20 +132,29 @@
       D4:{note:"Traçabilité allégée : attribution et fraîcheur passent en Excellence. Représentativité non applicable.",hidden:[2],overrideBloquant:{0:false,1:false}}
     }},
     {id:"sprint_light",label:"2 — Decision Sprint Light (2 semaines)",adaptations:{
-      D2:{note:"Le livrable doit répondre explicitement à la question de décision posée en kick-off."}
+      D2:{note:"Le livrable doit répondre explicitement à la question de décision posée en kick-off."},
+      D4:{note:"Fraîcheur critique : 2 semaines ne justifient pas des données > 18 mois sur un marché actif."},
+      D5:{note:"Format calé sur le mode de décision du client (CODIR, DG seul, Conseil d'administration) — collecté en kick-off."}
     }},
     {id:"sprint_full",label:"3 — Decision Sprint Full (4 semaines)",adaptations:{
-      D1:{note:"Contre-hypothèses fortement recommandées sur le livrable Scénarios — c'est son objet même."},
+      D1:{note:"Contre-hypothèses bloquantes — la confrontation aux options alternatives est l'objet même du livrable Scénarios.",overrideBloquant:{3:true}},
+      D2:{note:"Chaque livrable a sa propre question de décision ET contribue à la décision globale. Le fil directeur est tracé explicitement."},
       D3:{note:"Critère additionnel bloquant : cohérence entre les trois livrables (Scénarios, Operating Model, Roadmap).",
-          added:[{label:"Cohérence inter-livrables (chiffres, hypothèses, terminologie)",bloquant:true,quick:false}]}
+          added:[{label:"Cohérence inter-livrables (chiffres, hypothèses, terminologie)",bloquant:true,quick:false}]},
+      D5:{note:"3 livrables = potentiellement 3 audiences. Format de chaque livrable calé sur son audience propre dès le kick-off."}
     }},
     {id:"omb",label:"4 — Operating Model Build (6–10 semaines)",adaptations:{
-      D2:{note:"Critère additionnel bloquant : chaque outil livré doit être utilisable par l'équipe client sans assistance cabinet.",
-          added:[{label:"Opérabilité — outil utilisable sans assistance cabinet",bloquant:true,quick:false}]}
+      D1:{note:"Les hypothèses sur le contexte organisationnel du client sont critiques — elles conditionnent l'applicabilité du système de pilotage."},
+      D2:{note:"Critère additionnel bloquant : opérabilité. Test en auto-revue : un manager non briefé peut-il utiliser cet outil seul ?",
+          added:[{label:"Opérabilité — outil utilisable sans assistance cabinet",bloquant:true,quick:false}]},
+      D3:{note:"Critère additionnel bloquant : cohérence système — outils, indicateurs et standards forment un ensemble mutuellement compatible.",
+          added:[{label:"Cohérence système — outils, indicateurs, standards compatibles entre eux",bloquant:true,quick:false}]},
+      D5:{note:"Audience double : dirigeants (décision d'adopter) et opérationnels (utilisation). Livrables différenciés selon ces deux audiences."}
     }},
     {id:"stewardship",label:"5 — Stewardship (durée ouverte)",adaptations:{
       D2:{note:"Critère additionnel bloquant : chaque livrable s'inscrit explicitement dans la trajectoire stratégique définie.",
-          added:[{label:"Continuité stratégique — inscrit dans la trajectoire définie",bloquant:true,quick:false}]}
+          added:[{label:"Continuité stratégique — inscrit dans la trajectoire définie",bloquant:true,quick:false}]},
+      D5:{note:"Audience souvent restreinte (dirigeant seul, comité 2–3 personnes). Format calibré sur le mode de fonctionnement du client, pas sur un standard cabinet."}
     }}
   ];
   var SC={0:{bg:"#FFEBE6",bd:"#DE350B",tx:"#BF2600"},1:{bg:"#FFF0B3",bd:"#FF8B00",tx:"#974F0C"},2:{bg:"#DEEBFF",bd:"#0052CC",tx:"#0747A6"},3:{bg:"#E3FCEF",bd:"#36B37E",tx:"#006644"}};

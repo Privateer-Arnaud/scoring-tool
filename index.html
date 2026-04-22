@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<!-- Scoring tool v1.5 — 21 avril 2026
-     v1.4 : propagation des adaptations par offre depuis la v1.2 du DoD par offre (10 corrections).
-     v1.5 : suppression de la mention de relecture externe dans la note de protocole — alignement sur Guide v1.1 / DoD par offre v1.3 (choix assumé, cohérent avec le positionnement hors cadre). -->
+<!-- Scoring tool v1.6 — 22 avril 2026
+     v1.5 : suppression de la mention de relecture externe (alignement Guide v1.1 / DoD par offre v1.3).
+     v1.6 : ajout de la persistance par URL. Un scoring (code projet + date + offre + mode + scores) peut être partagé via un lien dont le hash (#p=...) contient l'état complet encodé en base64url. Aucune base de données, aucun stockage serveur. -->
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
@@ -45,12 +45,40 @@
   .dst-score-btns { display: flex; gap: 4px; }
   .dst-score-btn { width: 28px; height: 28px; border-radius: 6px; border: 1px solid #DFE1E6; background: transparent; cursor: pointer; font-size: 11px; font-weight: 500; color: #97A0AF; transition: all 0.12s; flex-shrink: 0; font-family: inherit; }
   .dst-footer-rule { font-size: 11px; color: #97A0AF; margin-top: 8px; line-height: 1.6; }
+  .dst-proj-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 10px; }
+  .dst-proj-field { flex: 1; min-width: 140px; }
+  .dst-proj-label { font-size: 12px; color: #5E6C84; margin-bottom: 4px; display: block; }
+  .dst-proj-input { width: 100%; font-size: 14px; padding: 8px 12px; border-radius: 6px; border: 1px solid #DFE1E6; background: #fff; font-family: inherit; color: #172B4D; }
+  .dst-proj-input:focus { outline: none; border-color: #4C9AFF; }
+  .dst-copy-btn { font-size: 13px; padding: 8px 14px; border-radius: 6px; border: 1px solid #0052CC; background: #0052CC; color: #fff; cursor: pointer; font-family: inherit; font-weight: 500; transition: all 0.15s; white-space: nowrap; }
+  .dst-copy-btn:hover { background: #0747A6; border-color: #0747A6; }
+  .dst-copy-btn.copied { background: #36B37E; border-color: #36B37E; }
+  .dst-loaded-badge { background: #DEEBFF; border: 1px solid #85B7EB; color: #0747A6; border-radius: 6px; padding: 8px 12px; margin-bottom: 10px; font-size: 12px; display: flex; align-items: center; gap: 8px; }
+  .dst-loaded-dot { width: 8px; height: 8px; border-radius: 50%; background: #0052CC; flex-shrink: 0; }
+  .dst-share-link { font-size: 11px; color: #5E6C84; background: #F4F5F7; border-radius: 4px; padding: 6px 8px; margin-top: 6px; word-break: break-all; font-family: 'SFMono-Regular', Consolas, monospace; display: none; }
+  .dst-share-link.visible { display: block; }
 </style>
 </head>
 <body>
 <div id="dod-scoring-tool">
+  <div id="dst-loaded" class="dst-loaded-badge" style="display:none;">
+    <div class="dst-loaded-dot"></div>
+    <div id="dst-loaded-text"></div>
+  </div>
   <div class="dst-card-muted">
-    <div style="font-size:12px;color:#5E6C84;margin-bottom:6px;">Offre évaluée</div>
+    <div class="dst-proj-row">
+      <div class="dst-proj-field">
+        <label class="dst-proj-label" for="dst-proj-code">Code projet</label>
+        <input type="text" id="dst-proj-code" class="dst-proj-input" placeholder="M-2026-03" maxlength="40" autocomplete="off">
+      </div>
+      <div class="dst-proj-field" style="max-width:160px;">
+        <label class="dst-proj-label" for="dst-proj-date">Date d'évaluation</label>
+        <input type="date" id="dst-proj-date" class="dst-proj-input">
+      </div>
+      <button class="dst-copy-btn" id="dst-copy-btn" title="Générer et copier un lien permettant de retrouver ce scoring">📋 Copier le lien</button>
+    </div>
+    <div class="dst-share-link" id="dst-share-link"></div>
+    <div style="font-size:12px;color:#5E6C84;margin-bottom:6px;margin-top:10px;">Offre évaluée</div>
     <select id="dst-offer"></select>
     <div class="dst-mode-btns">
       <button class="dst-mode-btn active" data-mode="full">Revue complète</button>
@@ -158,7 +186,96 @@
     }}
   ];
   var SC={0:{bg:"#FFEBE6",bd:"#DE350B",tx:"#BF2600"},1:{bg:"#FFF0B3",bd:"#FF8B00",tx:"#974F0C"},2:{bg:"#DEEBFF",bd:"#0052CC",tx:"#0747A6"},3:{bg:"#E3FCEF",bd:"#36B37E",tx:"#006644"}};
-  var state={offerId:"none",quick:false,scores:{}};
+  var SCHEMA_VERSION="1.6";
+  function todayIso(){var t=new Date();var y=t.getFullYear();var m=String(t.getMonth()+1).padStart(2,"0");var d=String(t.getDate()).padStart(2,"0");return y+"-"+m+"-"+d;}
+  var state={projCode:"",projDate:todayIso(),offerId:"none",quick:false,scores:{}};
+  // --- Persistance par URL (hash fragment) ---
+  function toBase64Url(str){var b64=btoa(unescape(encodeURIComponent(str)));return b64.replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");}
+  function fromBase64Url(str){var b64=str.replace(/-/g,"+").replace(/_/g,"/");while(b64.length%4)b64+="=";return decodeURIComponent(escape(atob(b64)));}
+  function buildSkToUrlKeyMap(){
+    // Parcourt toutes les offres et tous les critères (base + ajoutés) pour établir un mapping bidirectionnel.
+    // Critères de base : urlKey {dimId}.{index} (partagé entre offres).
+    // Critères ajoutés : urlKey {dimId}.{offerId}.{index} (spécifique à l'offre pour éviter toute collision).
+    var skByUrlKey={};var urlKeyBySk={};
+    for(var di=0;di<BASE_DIMS.length;di++){
+      var dim=BASE_DIMS[di];
+      for(var ci=0;ci<dim.criteria.length;ci++){
+        var cc=dim.criteria[ci];var sk=dim.id+"::"+cc.label;var uk=dim.id+"."+ci;
+        skByUrlKey[uk]=sk;urlKeyBySk[sk]=uk;
+      }
+    }
+    for(var oi=0;oi<OFFERS.length;oi++){
+      var offer=OFFERS[oi];
+      for(var di2=0;di2<BASE_DIMS.length;di2++){
+        var dim2=BASE_DIMS[di2];
+        var a=offer.adaptations[dim2.id]||{};
+        if(a.added){
+          for(var ai=0;ai<a.added.length;ai++){
+            var ac=a.added[ai];var skA=dim2.id+"::"+ac.label;var ukA=dim2.id+"."+offer.id+"."+ai;
+            skByUrlKey[ukA]=skA;urlKeyBySk[skA]=ukA;
+          }
+        }
+      }
+    }
+    return {skByUrlKey:skByUrlKey,urlKeyBySk:urlKeyBySk};
+  }
+  function encodeState(){
+    var map=buildSkToUrlKeyMap();
+    var compactScores={};
+    for(var sk in state.scores){
+      if(state.scores.hasOwnProperty(sk)&&state.scores[sk]!==null&&state.scores[sk]!==undefined){
+        var uk=map.urlKeyBySk[sk];
+        if(uk)compactScores[uk]=state.scores[sk];
+      }
+    }
+    var payload={v:SCHEMA_VERSION,c:state.projCode||"",d:state.projDate||"",o:state.offerId,m:state.quick?"q":"f",s:compactScores};
+    return toBase64Url(JSON.stringify(payload));
+  }
+  function decodeAndApplyState(encoded){
+    try{
+      var json=fromBase64Url(encoded);
+      var payload=JSON.parse(json);
+      if(!payload||typeof payload!=="object")return {ok:false,error:"Lien invalide"};
+      if(payload.v&&payload.v.split(".")[0]!==SCHEMA_VERSION.split(".")[0])return {ok:false,error:"Version de schéma incompatible ("+payload.v+" vs "+SCHEMA_VERSION+")"};
+      state.projCode=payload.c||"";
+      state.projDate=payload.d||todayIso();
+      state.offerId=payload.o||"none";
+      state.quick=payload.m==="q";
+      state.scores={};
+      var map=buildSkToUrlKeyMap();
+      if(payload.s&&typeof payload.s==="object"){
+        for(var uk in payload.s){
+          if(payload.s.hasOwnProperty(uk)){
+            var sk=map.skByUrlKey[uk];
+            if(sk)state.scores[sk]=payload.s[uk];
+          }
+        }
+      }
+      return {ok:true,payload:payload};
+    }catch(e){return {ok:false,error:"Lien corrompu : "+e.message};}
+  }
+  function getShareUrl(){
+    var base=window.location.origin+window.location.pathname;
+    return base+"#p="+encodeState();
+  }
+  function copyShareLink(){
+    var url=getShareUrl();
+    var btn=document.getElementById("dst-copy-btn");
+    var fallback=document.getElementById("dst-share-link");
+    function showCopied(){btn.textContent="✓ Copié";btn.className="dst-copy-btn copied";setTimeout(function(){btn.textContent="📋 Copier le lien";btn.className="dst-copy-btn";},2000);}
+    function showFallback(){fallback.textContent=url;fallback.className="dst-share-link visible";}
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(url).then(showCopied).catch(function(){showFallback();});
+    } else {
+      // Fallback pour environnements sans API Clipboard (iframe sans permission, navigateurs anciens)
+      showFallback();
+      try{
+        var ta=document.createElement("textarea");ta.value=url;ta.style.position="fixed";ta.style.left="-9999px";
+        document.body.appendChild(ta);ta.select();document.execCommand("copy");document.body.removeChild(ta);
+        showCopied();
+      }catch(e){/* fallback visible suffit */}
+    }
+  }
   function buildDims(offerId,quickMode){
     var offer=null;
     for(var i=0;i<OFFERS.length;i++){if(OFFERS[i].id===offerId){offer=OFFERS[i];break;}}
@@ -174,12 +291,12 @@
         var cc=dim.criteria[c];
         var bloquant=(c in ovr)?ovr[c]:cc.bloquant;
         if(quickMode && !cc.quick)continue;
-        baseCrit.push({label:cc.label,bloquant:bloquant,sk:dim.id+"::"+cc.label,isAdded:false});
+        baseCrit.push({label:cc.label,bloquant:bloquant,sk:dim.id+"::"+cc.label,urlKey:dim.id+"."+c,isAdded:false});
       }
       if(!quickMode && a.added){
         for(var k=0;k<a.added.length;k++){
           var ac=a.added[k];
-          baseCrit.push({label:ac.label,bloquant:ac.bloquant,sk:dim.id+"::"+ac.label,isAdded:true});
+          baseCrit.push({label:ac.label,bloquant:ac.bloquant,sk:dim.id+"::"+ac.label,urlKey:dim.id+"."+offer.id+"."+k,isAdded:true});
         }
       }
       if(baseCrit.length>0)out.push({id:dim.id,label:dim.label,weight:dim.weight,criteria:baseCrit,note:a.note||null});
@@ -210,6 +327,18 @@
         });
       }
       document.getElementById("dst-reset").addEventListener("click",function(){state.scores={};render();});
+      var codeInput=document.getElementById("dst-proj-code");
+      codeInput.value=state.projCode;
+      codeInput.addEventListener("input",function(){state.projCode=this.value;});
+      var dateInput=document.getElementById("dst-proj-date");
+      dateInput.value=state.projDate;
+      dateInput.addEventListener("change",function(){state.projDate=this.value;});
+      document.getElementById("dst-copy-btn").addEventListener("click",copyShareLink);
+    } else {
+      // Synchronisation des champs projet/date si l'état a été modifié par un chargement depuis URL
+      var ci=document.getElementById("dst-proj-code");if(ci.value!==state.projCode)ci.value=state.projCode;
+      var di=document.getElementById("dst-proj-date");if(di.value!==state.projDate)di.value=state.projDate;
+      if(offerSel.value!==state.offerId)offerSel.value=state.offerId;
     }
     var modeBtns2=document.querySelectorAll(".dst-mode-btn");
     for(var mm=0;mm<modeBtns2.length;mm++){
@@ -311,7 +440,30 @@
       });
     }
   }
-  if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",render);}else{render();}
+  function bootstrap(){
+    // Lecture du hash pour restauration éventuelle d'un scoring partagé
+    var hash=window.location.hash||"";
+    var badge=document.getElementById("dst-loaded");
+    var badgeText=document.getElementById("dst-loaded-text");
+    if(hash.indexOf("#p=")===0){
+      var encoded=hash.substring(3);
+      var result=decodeAndApplyState(encoded);
+      if(result.ok){
+        var label=[];
+        if(state.projCode)label.push("Code : "+state.projCode);
+        if(state.projDate)label.push("Date : "+state.projDate);
+        badgeText.textContent=label.length?("Scoring chargé depuis le lien — "+label.join(" · ")):"Scoring chargé depuis le lien";
+        badge.style.display="flex";
+      } else {
+        badgeText.textContent="⚠ "+result.error+" — le scoring n'a pas pu être restauré.";
+        badge.style.display="flex";
+        badge.style.background="#FFEBE6";badge.style.borderColor="#FFBDAD";badge.style.color="#BF2600";
+        var dot=badge.querySelector(".dst-loaded-dot");if(dot)dot.style.background="#DE350B";
+      }
+    }
+    render();
+  }
+  if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",bootstrap);}else{bootstrap();}
 })();
 </script>
 </body>
